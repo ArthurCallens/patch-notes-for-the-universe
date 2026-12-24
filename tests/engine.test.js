@@ -1,79 +1,103 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, release, solveScene, stepWorld, STEP } from '../src/engine/world.js';
+import { createScene, solveScene, startScene, stepScene } from '../src/engine/scene.js';
+import { createWorld, drag, drainEvents, grab, letGo, ROOM, STEP, stepWorld } from '../src/engine/world.js';
 import { LAWS } from '../src/laws/index.js';
-import { BODIES, EXPERIMENTS } from '../src/rooms/toy-room.js';
+import { TOYS } from '../src/toys/catalog.js';
+import { shareText } from '../src/ui/score.js';
 import { UNIVERSES } from '../src/universes/index.js';
-import { formatTime, sameChoices, shareText } from '../src/ui/score.js';
 
 const run = (world, seconds) => { for (let t = 0; t < seconds; t += STEP) stepWorld(world); };
-const room = (law, observer) => createWorld({ bodies: BODIES, law: LAWS[law], observer });
-const away = { x: -999, y: -999 };
+const solve = (scene, law) => solveScene(scene, { toys: TOYS, law: LAWS[law] });
 
-test('a watched ball hangs in the air, then falls once you look away', () => {
-  const world = room('shy-matter', { x: 62, y: 150 });
-  release(world, 'ball');
-  const { y } = world.byId('ball');
-  run(world, 3);
-  assert.equal(world.byId('ball').y, y);
-  Object.assign(world.observer, away);
-  run(world, 3);
-  assert.ok(world.byId('ball').done);
-});
-
-test('looking back catches a ball mid-fall and it keeps its speed', () => {
-  const world = room('shy-matter', away);
-  release(world, 'ball');
-  run(world, 0.4);
-  const { y, vy } = world.byId('ball');
-  Object.assign(world.observer, { x: 62, y });
+/** Lift one toy to a height, let go, and give back the world. */
+function dropped(law, toy, height = 3.5) {
+  const world = createWorld({ bodies: [{ id: toy, toy, x: 0, y: TOYS[toy].foot }], toys: TOYS, law: LAWS[law] });
+  grab(world, toy);
+  drag(world, toy, 0, height);
   run(world, 1);
-  assert.equal(world.byId('ball').y, y);
-  assert.equal(world.byId('ball').vy, vy);
-  assert.ok(vy > 100);
-});
-
-test('ordinary matter does not care who is looking', () => {
-  const world = room('ordinary', { x: 62, y: 300, r: 999 });
-  release(world, 'ball');
-  run(world, 3);
-  assert.ok(world.byId('ball').done);
-});
-
-test('with eyes closed every experiment runs to its end', () => {
-  const world = room('shy-matter', { closed: true });
-  for (const { id } of EXPERIMENTS) assert.ok(release(world, id), id);
+  letGo(world, toy);
+  world.time = 0;
+  return world;
+}
+function fallTime(law, toy) {
+  const world = dropped(law, toy);
   run(world, 6);
-  for (const { id } of EXPERIMENTS) assert.ok(world.byId(id).done, id);
-  assert.ok(world.byId('domino-6').done);
-  assert.equal(world.bodies.filter((b) => b.kind === 'shard').length, 9);
+  return world.byId(toy).landedAt;
+}
+
+test('ordinary: an anvil falls much faster than a feather', () => {
+  assert.ok(fallTime('ordinary', 'anvil') < 1);
+  assert.ok(fallTime('ordinary', 'feather') > 1.8);
 });
 
-test('an experiment can be used only once', () => {
-  const world = room('shy-matter', away);
-  assert.equal(release(world, 'vase'), true);
-  assert.equal(release(world, 'vase'), false);
-  assert.equal(release(world, 'clock'), false);
+test('swapped weight: the feather crashes and the anvil floats', () => {
+  assert.ok(fallTime('swapped-weight', 'feather') < 1);
+  assert.ok(fallTime('swapped-weight', 'anvil') > 1.8);
 });
 
-test('shy matter answers are the ones a careful player would give', () => {
-  const answers = UNIVERSES[0].predictions.map((p) => solveScene(p, LAWS['shy-matter']));
-  assert.deepEqual(answers, [['blue'], ['red', 'blue'], ['d1', 'd2', 'd3']]);
+test('extra bounce: even a brick bounces higher every time, and never escapes', () => {
+  const world = dropped('extra-bounce', 'brick', 1);
+  const peaks = [];
+  while (peaks.length < 3) {
+    const { peak, landings } = world.byId('brick');
+    stepWorld(world);
+    if (world.byId('brick').landings > landings) peaks.push(peak);
+  }
+  assert.ok(peaks[0] < peaks[1] && peaks[1] < peaks[2], peaks.join());
+  run(world, 30);
+  assert.ok(world.byId('brick').y <= ROOM.height && world.byId('brick').y >= 0);
+});
+
+test('shy matter: hangs while you look, falls while you do not, and freezes again', () => {
+  const world = dropped('shy-matter', 'bowling');
+  const start = world.byId('bowling').y;
+  run(world, 2);
+  assert.equal(world.byId('bowling').y, start);
+  world.eyesClosed = true;
+  run(world, 0.3);
+  world.eyesClosed = false;
+  const middle = world.byId('bowling').y;
+  assert.ok(middle < start && middle > 1);
+  run(world, 2);
+  assert.equal(world.byId('bowling').y, middle);
+});
+
+test('toys left alone stay put, under every law', () => {
+  for (const universe of UNIVERSES) {
+    const world = createWorld({ bodies: universe.bodies, toys: TOYS, law: LAWS[universe.law] });
+    world.eyesClosed = true;
+    run(world, 3);
+    for (const b of universe.bodies) assert.ok(Math.abs(world.byId(b.id).x - b.x) < 0.05, `${universe.law}: ${b.id}`);
+    assert.equal(drainEvents(world).length, 0, universe.law);
+  }
+});
+
+test('the answers are the ones a careful player would give', () => {
+  assert.deepEqual(UNIVERSES.map((u) => u.predictions.map((p) => solve(p, u.law))), [
+    ['feather', 'bowling', 'bowling'],
+    ['higher', 'higher', 'high'],
+    ['start', 'upper', 'lower'],
+  ]);
 });
 
 for (const universe of UNIVERSES) {
-  test(`universe ${universe.number}: every prediction separates its law from ordinary physics`, () => {
-    for (const p of universe.predictions) {
-      const strange = solveScene(p, LAWS[universe.law]);
-      assert.ok(!sameChoices(strange, solveScene(p, LAWS.ordinary)), p.prompt);
-    }
+  test(`universe ${universe.number}: common sense alone never scores`, () => {
+    for (const p of universe.predictions) assert.notEqual(solve(p, universe.law), solve(p, 'ordinary'), p.say);
   });
 }
 
+test('playing a scene gives the same end as solving it', () => {
+  const scene = UNIVERSES[2].predictions[1];
+  const world = createScene(scene, { toys: TOYS, law: LAWS['shy-matter'] });
+  startScene(world);
+  while (world.time < scene.duration) stepScene(world, scene);
+  assert.equal(solve(scene, 'shy-matter'), 'upper');
+  assert.ok(Math.abs(world.byId('ball').y - 3) < 0.3);
+});
+
 test('score text has no spoilers', () => {
-  assert.equal(formatTime(75), '1:15');
-  const text = shareText({ number: 1, used: 2, total: 5, results: [true, false, true], seconds: 48 });
-  assert.match(text, /🟨🟨⬜⬜⬜/);
-  assert.match(text, /🟩🟥🟩/);
-  assert.doesNotMatch(text, /shy|look/i);
+  const text = shareText({ number: 1, drops: 1, results: [true, false, true] });
+  assert.match(text, /🟩🟥🟩 after 1 experiment$/);
+  assert.doesNotMatch(text, /weight|heavy|light/i);
 });

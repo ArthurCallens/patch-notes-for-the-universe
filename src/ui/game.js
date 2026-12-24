@@ -1,205 +1,205 @@
-// The flow of one day: explore the room, predict three scenes, read the patch note.
-import { boundsOf } from '../engine/kinds.js';
-import { createScene, createWorld, drainEvents, release, solveScene, startScene, stepScene, stepWorld, STEP } from '../engine/world.js';
+// The flow of one universe: play with the toys, predict three scenes, read the patch note.
+import { createScene, solveScene, startScene, stepScene } from '../engine/scene.js';
+import { createWorld, drag, drainEvents, grab, letGo, STEP, stepWorld } from '../engine/world.js';
 import { LAWS } from '../laws/index.js';
-import { BODIES, EXPERIMENTS, FURNITURE, ROOM } from '../rooms/toy-room.js';
+import { TOYS } from '../toys/catalog.js';
 import { UNIVERSES } from '../universes/index.js';
-import { createRenderer } from '../view/renderer.js';
-import { play, wakeSound } from '../view/sound.js';
-import { formatTime, sameChoices, shareText } from './score.js';
+import { play, playEvent, wakeSound } from '../view/sound.js';
+import { createStage } from '../view/stage.js';
+import { createHand } from './hand.js';
+import { drawPicks } from './picks.js';
+import { shareText } from './score.js';
 
 const $ = (id) => document.getElementById(id);
-const universe = UNIVERSES.at(-1);
-const law = LAWS[universe.law];
 const canvas = $('room');
-const renderer = createRenderer(canvas);
+const SAVE = 'patch-notes';
+const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) ?? {}; } catch { return {}; } })();
+const done = new Set(Array.isArray(saved.done) ? saved.done : []);
 
-let state;
+let stage, hand, state, holding = null;
+const rules = () => ({ toys: TOYS, law: LAWS[state.universe.law] });
+const scene = () => state.universe.predictions[state.round];
+const step = () => state.universe.opening[state.step];
 
-function start() {
+function say(main, detail = '') {
+  $('say').replaceChildren(Object.assign(document.createElement('b'), { textContent: main }), detail);
+}
+
+function start(universe) {
   state = {
+    universe, world: null,
     phase: 'explore', // explore | ask | run | verdict | end
-    world: createWorld({ bodies: BODIES, law, observer: { x: 262, y: 100, r: 58 } }),
-    target: { x: 262, y: 100 },
-    used: [], results: [], picked: [], round: 0, startedAt: null, seconds: 0,
-    step: 'tap', // guided opening: tap, look, then free
+    step: 0, waiting: null, drops: 0, results: [], round: 0, picked: null, answer: null, pause: 0, closedFor: 0,
   };
-  renderer.clearWords();
+  holding = null;
   $('end').hidden = true;
-  say(...universe.opening.tap);
+  $('picks').replaceChildren();
+  stage.setLook(universe.look);
+  tidy();
+  say(step().say, step().todo);
   drawControls();
 }
 
-function say(main, detail = '') {
-  $('say').replaceChildren(main + ' ');
-  if (detail) $('say').append(Object.assign(document.createElement('span'), { textContent: detail }));
+function tidy() {
+  holding = null;
+  stage.clearToys();
+  state.world = createWorld({ bodies: state.universe.bodies, ...rules() });
 }
 
 function drawControls() {
-  const left = EXPERIMENTS.length - state.used.length;
-  const guided = state.phase === 'explore' && state.step !== 'free';
-  $('actions').classList.toggle('waiting', guided); // keeps its space, so the room does not jump
-  $('tries').hidden = state.phase !== 'explore' || guided;
-  $('tries').setAttribute('aria-label', `${left} experiments left`);
-  $('tries').innerHTML = EXPERIMENTS.map((_, i) => `<i${i >= left ? ' class="used"' : ''}></i>`).join('');
-  $('blink').hidden = state.phase !== 'explore';
-  const last = state.round === universe.predictions.length - 1;
+  const { phase, universe, round } = state, exploring = phase === 'explore';
+  $('universes').replaceChildren(...UNIVERSES.map((u) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', id: `universe-${u.number}`, className: done.has(u.number) ? 'done' : '' });
+    button.setAttribute('aria-label', `Universe ${u.number}${done.has(u.number) ? ', solved' : ''}`);
+    button.setAttribute('aria-current', String(u === universe));
+    button.append(Object.assign(document.createElement('span'), { textContent: u.number }));
+    button.addEventListener('click', () => start(u));
+    return button;
+  }));
+  $('tidy').hidden = !exploring || Boolean(step());
+  $('blink').hidden = !exploring || !universe.canCloseEyes;
+  $('blink').classList.toggle('nudge', exploring && Boolean(step()?.eyes));
   $('go').textContent = {
-    explore: 'I know the rule', ask: 'Let it happen', run: 'Watching…',
-    verdict: last ? 'Read the patch notes' : 'Next prediction',
-  }[state.phase] ?? '';
-  $('go').disabled = state.phase === 'run' || (state.phase === 'explore' && state.used.length < 2);
+    explore: 'I know the rule', ask: 'Let it happen', run: 'Watch…',
+    verdict: round === universe.predictions.length - 1 ? 'Read the patch notes' : 'Next test',
+  }[phase] ?? '';
+  $('go').disabled = phase === 'run' || (exploring && Boolean(step())) || (phase === 'ask' && !state.picked);
 }
 
-const scene = () => universe.predictions[state.round];
+// ---- Playing with toys ----
 
-function ask() {
-  state.phase = 'ask';
-  state.picked = [];
-  state.world = createScene(scene(), law);
-  renderer.clearWords();
-  say(scene().prompt, scene().question);
+function nextStep() {
+  state.waiting = null;
+  state.step += 1;
+  const now = step() ?? state.universe.free;
+  say(now.say, now.todo);
   drawControls();
 }
 
+/** The guided opening moves on once the toy it points at has done its thing. */
+function watchOpening(event) {
+  if (state.phase !== 'explore' || !step()?.toy || event.id !== step().toy) return;
+  const moves = rules().law.time({}, state.world) > 0;
+  if (event.type === 'release' && state.world.byId(event.id).y > 1) state.waiting = moves ? 'land' : 0.9;
+  // Also counts a toy that was dropped before the game asked for it.
+  if (event.type === 'land' && event.speed > 1 && typeof state.waiting !== 'number' && state.world.byId(event.id).landings >= (step().landings ?? 1)) state.waiting = 0.5;
+}
+
+const point = (e) => {
+  const at = stage.toRoom(e.clientX, e.clientY);
+  return { x: at.x, y: at.y + (e.pointerType === 'touch' ? 0.25 : 0) }; // keep the toy visible above a finger
+};
+
+function pickUp(e) {
+  wakeSound();
+  if (state.phase !== 'explore' || holding) return;
+  const at = stage.toRoom(e.clientX, e.clientY);
+  const near = state.world.bodies
+    .map((b) => ({ b, gap: Math.hypot(b.x - at.x, b.y - at.y) - b.r }))
+    .sort((a, b) => a.gap - b.gap)[0];
+  if (near.gap > 0.22) return;
+  holding = { id: near.b.id, pointer: e.pointerId, from: near.b.y, top: near.b.y };
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add('holding');
+  grab(state.world, holding.id);
+  play('pick');
+}
+
+function move(e) {
+  if (holding?.pointer !== e.pointerId) return;
+  const { x, y } = point(e);
+  drag(state.world, holding.id, x, y);
+}
+
+function drop(e) {
+  if (holding?.pointer !== e.pointerId) return;
+  const { id, from } = holding;
+  holding = null;
+  canvas.classList.remove('holding');
+  letGo(state.world, id);
+  if (Math.abs(state.world.byId(id).y - from) > 0.3) state.drops += 1;
+}
+
+canvas.addEventListener('pointerdown', pickUp);
+canvas.addEventListener('pointermove', move);
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, drop);
+
+function shut(closed) {
+  if (!state || state.phase !== 'explore' || !state.universe.canCloseEyes) return;
+  if (!closed && state.world.eyesClosed && step()?.eyes && state.closedFor > 0.25) state.waiting = 0.3;
+  if (closed !== state.world.eyesClosed) state.closedFor = 0;
+  state.world.eyesClosed = closed;
+}
+const blink = $('blink');
+blink.addEventListener('pointerdown', (e) => { wakeSound(); blink.setPointerCapture(e.pointerId); shut(true); });
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur', 'keyup']) blink.addEventListener(type, () => shut(false));
+blink.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); wakeSound(); shut(true); } });
+blink.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('blur', () => shut(false));
+
+// ---- Predictions ----
+
+function ask() {
+  Object.assign(state, { phase: 'ask', picked: null, answer: null });
+  stage.clearToys();
+  state.world = createScene(scene(), rules());
+  say(`Test ${state.round + 1} of ${state.universe.predictions.length}. ${scene().say}`, scene().question);
+  showPicks();
+  drawControls();
+}
+
+const showPicks = () => drawPicks($('picks'), {
+  scene: scene(), world: state.world, stage, picked: state.picked, answer: state.answer,
+  onPick(id) { wakeSound(); play('pick'); state.picked = id; showPicks(); drawControls(); $(`pick-${id}`).focus({ preventScroll: true }); },
+});
+
+const nameOf = (id) => (scene().marks?.find((m) => m.id === id)?.label.toLowerCase()) ?? scene().names?.[id] ?? TOYS[state.world.byId(id).toy].name;
+
 function finishScene() {
-  const answer = solveScene(scene(), law);
-  const right = sameChoices(state.picked, answer);
-  state.answer = answer;
+  state.answer = solveScene(scene(), rules());
+  const right = state.picked === state.answer;
   state.results.push(right);
   state.phase = 'verdict';
+  state.world.eyesClosed = false;
   play(right ? 'right' : 'wrong');
-  say(right ? 'Exactly right.' : 'Reality disagrees.', right ? 'You are getting the hang of this universe.' : 'The red crosses show what you missed or got wrong.');
+  const text = scene().result.replace('{answer}', nameOf(state.answer));
+  say(right ? 'Yes, you called it!' : 'Not in this universe.', text[0].toUpperCase() + text.slice(1));
+  showPicks();
   drawControls();
 }
 
 function reveal() {
+  const { universe } = state, { title, notes, realWorld } = universe.reveal;
   state.phase = 'end';
-  const { title, notes, realWorld } = universe.reveal;
-  const score = state.results.filter(Boolean).length;
-  $('version').textContent = `Universe update ${universe.number}`;
+  done.add(universe.number);
+  try { localStorage.setItem(SAVE, JSON.stringify({ done: [...done] })); } catch { /* private window */ }
+  $('version').textContent = `Universe ${universe.number}, patch notes`;
   $('law').textContent = title;
   $('notes').replaceChildren(...notes.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
-  $('result').textContent = `You predicted ${score} of ${state.results.length} after ${state.used.length} ${state.used.length === 1 ? 'experiment' : 'experiments'}, in ${formatTime(state.seconds)}.`;
-  $('score').textContent = shareText({
-    number: universe.number, used: state.used.length, total: EXPERIMENTS.length, results: state.results, seconds: state.seconds,
-  });
   $('real').textContent = realWorld;
+  $('score').textContent = shareText({ number: universe.number, drops: state.drops, results: state.results });
   $('share').textContent = 'Copy my score';
+  $('next').textContent = universe === UNIVERSES.at(-1) ? 'Back to universe 1' : 'Next universe';
   $('end').hidden = false;
   $('end').scrollTop = 0;
   $('law').focus();
+  drawControls();
 }
 
-function next() {
+$('go').addEventListener('click', () => {
   wakeSound();
-  if (state.phase === 'explore') {
-    // The clock measures how long it took to feel sure, not how long the predictions take.
-    state.seconds = (performance.now() - state.startedAt) / 1000;
-    ask();
-  } else if (state.phase === 'ask') {
-    state.phase = 'run';
-    startScene(state.world, scene());
-    say('The eye is watching…');
+  if (state.phase === 'explore') { holding = null; ask(); }
+  else if (state.phase === 'ask') {
+    Object.assign(state, { phase: 'run', pause: 0.5 });
+    $('picks').replaceChildren();
     drawControls();
   } else if (state.phase === 'verdict') {
-    if (++state.round < universe.predictions.length) ask();
-    else reveal();
+    state.round += 1;
+    if (state.round < state.universe.predictions.length) ask(); else reveal();
   }
-}
-
-// ---- Touching the room ----
-
-function nearest(ids, point, reach) {
-  let best = null, distance = reach;
-  for (const id of ids) {
-    const b = boundsOf(state.world.byId(id)), d = Math.hypot(b.x - point.x, b.y - point.y);
-    if (d < distance) { best = id; distance = d; }
-  }
-  return best;
-}
-
-function tap(point) {
-  if (state.phase === 'explore') {
-    // Any domino stands for the whole row.
-    const row = state.world.bodies.filter((b) => b.kind === 'domino').map((b) => b.id);
-    const hit = nearest([...EXPERIMENTS.map((e) => e.id), ...row], point, 44);
-    const experiment = EXPERIMENTS.find((e) => e.id === (row.includes(hit) ? row[0] : hit));
-    if (!experiment || state.used.includes(experiment.id)) return;
-    if (state.step === 'look' || (state.step === 'tap' && experiment.id !== universe.opening.toy)) return;
-    // You have to look at a toy to touch it.
-    release(state.world, experiment.id);
-    const { x, y } = boundsOf(state.world.byId(experiment.id));
-    state.target = { x, y };
-    Object.assign(state.world.observer, state.target);
-    state.used.push(experiment.id);
-    if (state.step === 'tap') {
-      state.step = 'look';
-      say(...universe.opening.look);
-    } else say(experiment.did, state.used.length > 2 ? universe.ready : '');
-    drawControls();
-  } else if (state.phase === 'ask') {
-    const hit = nearest(scene().choices, point, 60);
-    if (!hit) return;
-    state.picked = state.picked.includes(hit) ? state.picked.filter((id) => id !== hit) : [...state.picked, hit];
-  }
-}
-
-const look = (point) => {
-  state.startedAt ??= performance.now();
-  state.target = {
-    x: Math.max(0, Math.min(ROOM.width, point.x)),
-    y: Math.max(0, Math.min(ROOM.height, point.y)),
-  };
-};
-
-const pointOf = (e) => {
-  const box = canvas.getBoundingClientRect();
-  return renderer.toRoom(e.clientX - box.left, e.clientY - box.top);
-};
-
-let down = null;
-canvas.addEventListener('pointerdown', (e) => {
-  wakeSound();
-  canvas.setPointerCapture(e.pointerId);
-  down = { x: e.clientX, y: e.clientY };
-  look(pointOf(e));
 });
-canvas.addEventListener('pointermove', (e) => {
-  if (down || e.pointerType === 'mouse') look(pointOf(e));
-});
-canvas.addEventListener('pointerup', (e) => {
-  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12) tap(pointOf(e));
-  down = null;
-});
-canvas.addEventListener('pointercancel', () => { down = null; });
-
-const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-canvas.addEventListener('keydown', (e) => {
-  wakeSound();
-  if (arrows[e.key]) {
-    e.preventDefault();
-    look({ x: state.target.x + arrows[e.key][0] * 22, y: state.target.y + arrows[e.key][1] * 22 });
-  } else if (e.key === 'Enter') tap(state.target);
-  else if (e.key === ' ') { e.preventDefault(); shut(true); }
-});
-canvas.addEventListener('keyup', (e) => { if (e.key === ' ') shut(false); });
-
-function shut(closed) {
-  if (state.phase !== 'explore' || state.step !== 'free') return;
-  state.startedAt ??= performance.now();
-  state.world.observer.closed = closed;
-}
-const blink = $('blink');
-blink.addEventListener('pointerdown', (e) => { wakeSound(); blink.setPointerCapture(e.pointerId); shut(true); });
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) blink.addEventListener(type, () => shut(false));
-blink.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); wakeSound(); shut(true); } });
-blink.addEventListener('keyup', () => shut(false));
-blink.addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('blur', () => shut(false));
-
-$('go').addEventListener('click', next);
-$('again').addEventListener('click', start);
+$('tidy').addEventListener('click', tidy);
+$('next').addEventListener('click', () => start(UNIVERSES[(UNIVERSES.indexOf(state.universe) + 1) % UNIVERSES.length]));
 $('share').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText($('score').textContent);
@@ -209,75 +209,62 @@ $('share').addEventListener('click', async () => {
     $('share').textContent = 'Selected, now copy it';
   }
 });
+new ResizeObserver(() => { if (state?.phase === 'ask' || state?.phase === 'verdict') showPicks(); }).observe(canvas);
 
 // ---- Every frame ----
 
-function narrate(events) {
-  for (const event of events) {
-    play(event.type);
-    renderer.say(event);
-    if (state.phase !== 'explore' || !['thud', 'smash', 'ding', 'bonk'].includes(event.type)) continue;
-    if (state.step === 'look') {
-      state.step = 'free';
-      say(...universe.opening.free);
-      drawControls();
-    } else {
-      say(state.world.observer.closed ? universe.hints.closed : universe.hints.unseen, state.used.length > 1 ? universe.ready : '');
+/** With your eyes closed you still hear things. */
+function shout(event) {
+  if (!state.world.eyesClosed || !['land', 'knock'].includes(event.type) || event.speed < 2) return;
+  const at = stage.toScreen(event.x, event.y + 0.5), word = document.createElement('b');
+  word.textContent = event.weight > 0.6 ? 'THUD' : 'pof';
+  Object.assign(word.style, { left: `${Math.max(70, Math.min(canvas.clientWidth - 70, at.x))}px`, top: `${at.y}px` });
+  word.addEventListener('animationend', () => word.remove());
+  $('words').append(word);
+}
+
+function advance(dt) {
+  if (state.phase === 'explore') {
+    stepWorld(state.world, dt);
+    state.closedFor += dt;
+    if (typeof state.waiting === 'number' && (state.waiting -= dt) <= 0) nextStep();
+  } else if (state.phase === 'run') {
+    if (state.pause > 0) {
+      state.pause -= dt;
+      if (state.pause <= 0) startScene(state.world);
+      return;
     }
+    stepScene(state.world, scene());
+    if (state.world.time >= scene().duration) finishScene();
   }
-}
-
-function sceneView() {
-  const s = scene(), asking = state.phase === 'ask';
-  const row = s.choices.every((id) => state.world.byId(id).kind === 'domino');
-  return {
-    furniture: { shelves: s.shelf ? [s.shelf] : [] },
-    showGaze: !asking,
-    gazeMarks: asking ? s.gaze.map((g, i) => ({ ...g, text: s.gaze.length > 1 ? `${i + 1}. ${g.note}` : 'The eye' })) : [],
-    marks: state.phase === 'run' ? [] : s.choices.map((id) => {
-      const on = state.picked.includes(id);
-      return {
-        id, on, above: row ? 290 : asking ? 62 : undefined,
-        verdict: asking ? undefined : on === state.answer.includes(id),
-      };
-    }).filter((m) => asking || m.on || !m.verdict), // a tick on something you rightly left alone would confuse
-  };
-}
-
-function exploreView() {
-  const { step } = state, { toy, drag } = universe.opening;
-  const offered = step === 'free' ? EXPERIMENTS : step === 'tap' ? EXPERIMENTS.filter((e) => e.id === toy) : [];
-  const labels = offered.filter((e) => !state.used.includes(e.id)).map((e) => {
-    const { x, y, r } = boundsOf(state.world.byId(e.id));
-    return { text: step === 'tap' ? 'Tap me' : e.label, x, y: y - r - 16 };
-  });
-  const pointer = step === 'tap' ? { from: boundsOf(state.world.byId(toy)) } : step === 'look' ? drag : null;
-  return { furniture: FURNITURE, pointer, labels: state.world.observer.closed ? [] : labels, showGaze: true };
 }
 
 let before = performance.now(), spare = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - before) / 1000);
-  before = now;
-  if (state.phase !== 'end') {
-    spare += dt;
-    while (spare >= STEP) {
-      spare -= STEP;
-      if (state.phase === 'explore') {
-        const eye = state.world.observer;
-        eye.x += (state.target.x - eye.x) * 0.16;
-        eye.y += (state.target.y - eye.y) * 0.16;
-        stepWorld(state.world);
-      } else if (state.phase === 'run') {
-        stepScene(state.world, scene());
-        if (state.world.time >= scene().duration) finishScene();
-      }
-    }
-    narrate(drainEvents(state.world));
-    renderer.draw(state.world, state.phase === 'explore' ? exploreView() : sceneView(), dt);
-  }
   requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0, (now - before) / 1000));
+  before = now;
+  if (state.phase === 'end') return;
+  for (spare += dt; spare >= STEP; spare -= STEP) advance(STEP);
+  for (const event of drainEvents(state.world)) {
+    stage.react(event);
+    playEvent(event);
+    shout(event);
+    watchOpening(event);
+  }
+  $('lids').classList.toggle('shut', state.world.eyesClosed);
+  const guide = state.phase === 'explore' && !holding && state.waiting === null && step()?.toy;
+  hand.draw(guide ? state.world.byId(step().toy) : null, dt);
+  stage.draw(state.world, dt, holding && state.world.byId(holding.id));
 }
 
-start();
-requestAnimationFrame(frame);
+try {
+  stage = createStage(canvas);
+  hand = createHand($('hand'), stage);
+  start(UNIVERSES.find((u) => !done.has(u.number)) ?? UNIVERSES[0]);
+  $('loading').remove();
+  requestAnimationFrame(frame);
+} catch (error) {
+  console.error(error);
+  $('loading').textContent = 'This game needs 3D graphics, and this browser has them turned off.';
+}

@@ -1,7 +1,5 @@
-// Things only move while you aren't looking.
-// Being watched stops a body's own clock, so it keeps its speed and carries on later.
-export default {
-  id: 'shy-matter',
-  name: 'Shy matter',
-  localTime: (body) => (body.seen ? 0 : 1),
-};
+import ordinary from './ordinary.js';
+
+// Things only move while your eyes are closed.
+// They keep their speed, so a fall carries on where it stopped.
+export default { ...ordinary, id: 'shy-matter', time: (body, world) => (world.eyesClosed ? 1 : 0) };

@@ -10,25 +10,24 @@ Guessing a hidden rule can feel like homework. So the first milestone tests fun 
 
 ## Milestones
 
-### 1. One universe (now)
+### 1. One universe (done)
 
-- [x] A toy room with five experiments
-- [x] Shy matter: things only move while you aren't looking
-- [x] Three predictions, answered by the engine
-- [x] Patch note and a score to share
+One room and one strange law. The first playtest showed that it was too heavy as a start.
+
+### 2. Three universes, from easy to strange (now)
+
+- [x] Pick up any toy, in 3D
+- [x] Heavy and light swapped
+- [x] Bouncing gives you extra
+- [x] Shy matter, with closed eyes instead of a circle
 - [ ] Playtest with at least five people ([how](PLAYTEST.md))
 
-**Go on if** at least four of five people laugh, gasp or say "wait, what?" within 30 seconds, and at least three ask for another universe.
+**Go on if** at least four of five people laugh, gasp or say "wait, what?" within 30 seconds of universe 1, and at least three start universe 2 without being asked.
 **Otherwise** change the first 30 seconds and test again before adding content.
-
-### 2. Three universes
-
-- [ ] A second law that changes something other than time, such as Debt gravity (everything you lift must fall twice)
-- [ ] The empty patch: nothing changed, and most players will invent a law anyway
-- [ ] A way to pick a universe
 
 ### 3. A daily game
 
+- [ ] The empty patch: nothing changed, and most players will invent a law anyway
 - [ ] One new universe a day, the same for everyone
 - [ ] A public address
 - [ ] Streaks
@@ -43,13 +42,15 @@ Guessing a hidden rule can feel like homework. So the first milestone tests fun 
 | Test | What happened | What changed |
 | --- | --- | --- |
 | 1 | The player opened the game and did not know what to do. | The opening now states the goal and shows one step at a time: tap the vase, then look away. |
+| 2 | "Alright", but the circle that stood for looking was hard to grasp, above all in the predictions. The law was too heavy to start with, and the visuals were too simple. | No more circle: the whole screen is what you see, and a button closes your eyes. Two laws you can see at once now come first. The room and toys are 3D. |
 
 ## Decisions
 
 | Decision | Reason |
 | --- | --- |
-| Plain browser code, no libraries | Free to host, opens instantly on a phone, nothing to maintain. |
+| Plain browser code, with three.js as the only library | Free to host, opens on a phone, nothing to install or build. |
 | Laws are separate from motion | Any toy works under any law, and a new law is a small file. |
-| The engine computes the answers | A puzzle can never disagree with its own physics. |
+| Physics is flat, only the drawing is 3D | Easy to grab with one finger, and the same input always gives the same result. |
+| The engine measures the answers | A puzzle can never disagree with its own physics. |
 | Every prediction must differ from ordinary physics | Otherwise common sense would score. A test enforces it. (The empty patch will need an exception.) |
-| Toys outside the circle stay visible, but dim | You notice movement in the corner of your eye, and that starts the mystery. |
+| Easy laws first | You should see that something is wrong before you have to think. |

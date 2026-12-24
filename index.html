@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Patch notes for the universe</title>
-<meta name="claude:search" content="A short browser puzzle game set in a toy room at night, where one law of physics has been secretly changed. The player drags a circle of light to look around, tries up to five experiments on toys, then predicts what happens next and gets a shareable score. Illustrated, phone-first, in the spirit of a daily puzzle like Wordle.">
+<meta name="claude:search" content="A short 3D browser puzzle game set in a toy room where one law of physics has been secretly changed. The player lifts toys such as a feather and an anvil, lets go, watches what happens, then predicts three scenes and gets a shareable score. Three universes, from easy to strange. Phone-first, in the spirit of a daily puzzle like Wordle.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -11,16 +11,22 @@
 <body>
 <header>
   <h1>Patch notes for the universe</h1>
-  <div id="tries" role="img" aria-label="Experiments left"></div>
+  <nav id="universes" aria-label="Universes"></nav>
 </header>
 <main>
-  <canvas id="room" tabindex="0" aria-label="A toy room. Drag or use the arrow keys to look around. Tap a toy, or press Enter, to try it. Hold Space to close your eyes."></canvas>
+  <canvas id="room" aria-label="A toy room in 3D. Drag a toy to lift it, and let go to drop it."></canvas>
+  <div id="picks"></div>
+  <svg id="hand" viewBox="-24 -10 56 72" hidden aria-hidden="true"><path d="M-7 2C-7-6 7-6 7 2V20L20 24C27 26 27 32 26 38L22 56H-6L-18 38C-20 32-13 28-7 34Z"/></svg>
+  <div id="lids" aria-hidden="true"><i></i><i></i></div>
+  <div id="words" aria-hidden="true"></div>
+  <button id="tidy" type="button" hidden>Tidy up</button>
+  <p id="loading">Building the room…</p>
 </main>
 <footer>
   <p id="say" aria-live="polite"></p>
   <div id="actions">
-    <button id="blink" type="button">Hold to close your eyes</button>
-    <button id="go" type="button" class="main">I can predict it</button>
+    <button id="blink" type="button" hidden>Hold to close your eyes</button>
+    <button id="go" type="button" class="main" disabled>I know the rule</button>
   </div>
 </footer>
 <section id="end" hidden>
@@ -28,14 +34,13 @@
     <p id="version"></p>
     <h2 id="law" tabindex="-1"></h2>
     <ul id="notes"></ul>
-    <p id="result"></p>
-    <pre id="score"></pre>
-    <div class="row">
-      <button id="share" type="button" class="main">Copy my score</button>
-      <button id="again" type="button">Play again</button>
-    </div>
     <h3>Is this real?</h3>
     <p id="real"></p>
+    <pre id="score"></pre>
+    <div class="row">
+      <button id="next" type="button" class="main">Next universe</button>
+      <button id="share" type="button">Copy my score</button>
+    </div>
   </div>
 </section>
 <script type="module" src="src/ui/game.js"></script>

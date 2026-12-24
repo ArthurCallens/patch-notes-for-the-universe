@@ -5,24 +5,28 @@
 Create `src/laws/<name>.js` and list it in `src/laws/index.js`.
 
 ```js
-export default {
-  id: 'shy-matter',
-  name: 'Shy matter',
-  localTime: (body, world) => (body.seen ? 0 : 1),
-};
+import ordinary from './ordinary.js';
+
+export default { ...ordinary, id: 'swapped-weight', weight: (body) => 1 - body.weight };
 ```
 
-`localTime` says how fast time runs for one body right now: 0 is frozen, 1 is normal, 0.5 is slow motion. It can use anything in `world`, such as the observer, the time or the other bodies.
+A law starts from the ordinary one and changes one answer:
 
-This is the only thing a law can change today. A law that bends forces, such as Debt gravity, needs a second hook in `src/engine/world.js`. Add it together with the first law that uses it.
+| Question | Ordinary answer |
+| --- | --- |
+| `weight(body)` | How heavy it acts, from 0 (feather) to 1 (anvil). Sets air drag, crashes, sound and dust. |
+| `bounce(body, speed)` | The speed it comes back up with after hitting the floor. |
+| `time(body, world)` | How fast time runs for it: 0 is frozen, 1 is normal. |
+
+If your law needs another question, add it to `ordinary.js` and use it in `src/engine/world.js`.
 
 ## 2. Write the universe
 
-Copy `src/universes/001-shy-matter.js`, change the number, words and scenes, and list it in `src/universes/index.js`. The game plays the last one in the list.
+Copy a file in `src/universes`, change it, and list it in `index.js`, in order of difficulty.
 
-The `opening` guides the first tap and the first drag. Choose the toy that shows your law best, and never say the law itself.
-
-Each prediction names its bodies, what is released, where the eye looks and which bodies can be picked. Don't write the answer: the engine finds it.
+- `look` picks the colours from `src/view/looks.js`.
+- `opening` points at one toy at a time. Choose the toys that show the law best, and never say the law itself.
+- Each prediction has bodies, a `measure` from `src/engine/scene.js`, and either `choices` (tap a toy) or `marks` (tap a height). Don't write the answer: the engine finds it.
 
 ## 3. Test it
 
@@ -33,6 +37,6 @@ Add a test with the answers you expect a careful player to give. If the engine d
 ## What makes a good law
 
 - You can say it in one short sentence.
-- Something looks wrong within five seconds, before any experiment.
+- The first dropped toy already looks wrong.
 - It creates a moment worth filming.
 - It leads to a real question about nature.

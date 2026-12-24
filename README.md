@@ -1,8 +1,8 @@
 # Patch notes for the universe
 
-Reality got a secret update last night. You have a toy room and five experiments to work out what changed. Then you predict what happens next.
+One law of physics broke last night. You have a room full of toys to find out which. Lift them, drop them, throw them, and then predict what happens next.
 
-**Status:** first prototype, with one universe. It exists to answer one question: is a broken universe fun within 30 seconds, for someone with no physics background?
+**Status:** second prototype, with three universes, from easy to strange. It exists to answer one question: is a broken universe fun within 30 seconds, for someone with no physics background?
 
 ## Play it locally
 
@@ -15,21 +15,27 @@ npm test
 
 ## How a round works
 
-1. **Start.** The game shows you one toy to tap, then asks you to look away from it.
-2. **Experiment.** Drag the circle of light to look around. Tap a toy to push, cut or release it. You have five toys, each usable once.
-3. **Predict.** Say what will happen in three new scenes. The engine then plays them for real.
-4. **Read the patch note.** Learn the law, and copy a score with no spoilers.
+1. **Play.** Lift any toy and let go. The game points at the first two toys, and after that you are free.
+2. **Predict.** Say what will happen in three short scenes. The engine then plays them for real.
+3. **Read the patch note.** Learn the law, and copy a score with no spoilers.
+
+| Universe | Spoiler |
+| --- | --- |
+| 1 | Heavy and light swapped places. |
+| 2 | Every bounce goes higher than the last. |
+| 3 | Things only move while your eyes are closed. |
 
 ## How the code is organised
 
 | Folder | What it holds |
 | --- | --- |
-| `src/engine` | Ordinary motion, the observer and the clock. Knows nothing about any particular law. |
+| `src/engine` | The toy-box simulation, and the scenes that measure an answer. Knows no particular law. |
 | `src/laws` | One small file per law. |
-| `src/rooms` | Toys and furniture. A room gives no hint about the law. |
-| `src/universes` | One file per day: a law, its words and its predictions. |
-| `src/view` | Drawing and sound, all made in code. |
+| `src/toys` | What each toy is: weight, size and bounciness. |
+| `src/universes` | One file per universe: a law, its toys, its words and its predictions. |
+| `src/view` | 3D models, room, light and sound, all made in code. |
 | `src/ui` | The flow of a round, input and score. |
+| `vendor/three` | [three.js](https://threejs.org) 0.180.0 (MIT), the only library, copied in so there is nothing to install. |
 | `tests` | Checks of the laws, the predictions and the score. |
 
 ## Read next
