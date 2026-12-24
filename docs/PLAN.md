@@ -38,6 +38,12 @@ Guessing a hidden rule can feel like homework. So the first milestone tests fun 
 - A small AI civilisation that watches the same universe and gets it wrong
 - A story version for Steam
 
+## What playtests taught us
+
+| Test | What happened | What changed |
+| --- | --- | --- |
+| 1 | The player opened the game and did not know what to do. | The opening now states the goal and shows one step at a time: tap the vase, then look away. |
+
 ## Decisions
 
 | Decision | Reason |

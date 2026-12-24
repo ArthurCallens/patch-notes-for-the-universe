@@ -7,7 +7,8 @@ const WORDS = { thud: 'THUD', smash: 'SMASH', bonk: 'BONK', ding: 'DING', clack:
 
 export function createRenderer(canvas) {
   const c = canvas.getContext('2d');
-  let scale = 1, ox = 0, oy = 0, w = 0, h = 0, words = [], lids = 0;
+  let scale = 1, ox = 0, oy = 0, w = 0, h = 0, words = [], lids = 0, clock = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   const resize = () => {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -59,6 +60,25 @@ export function createRenderer(canvas) {
     drawBell(c, { x: to.x - 12, y: to.y - 22 });
   }
 
+  /** A finger that shows what to do: tapping one spot, or dragging from one spot to another. */
+  function finger({ from, to }) {
+    const t = still.matches ? 0.75 : (clock / (to ? 1.9 : 1.1)) % 1;
+    let { x, y } = from, press = Math.sin(t * Math.PI);
+    if (to) {
+      const s = Math.min(1, Math.max(0, (t - 0.15) / 0.6)), ease = s * s * (3 - 2 * s);
+      c.setLineDash([3, 10]); c.lineCap = 'round'; c.lineWidth = 4; c.strokeStyle = '#ffcf33';
+      c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(to.x, to.y); c.stroke(); c.setLineDash([]);
+      x += (to.x - from.x) * ease; y += (to.y - from.y) * ease; press = 1;
+    } else {
+      c.lineWidth = 3; c.strokeStyle = `rgba(255,207,51,${1 - t})`;
+      c.beginPath(); c.arc(x, y, 26 + t * 24, 0, 7); c.stroke();
+    }
+    c.save(); c.translate(x + 4, y + 8 + (1 - press) * 12); c.rotate(-0.3);
+    const hand = new Path2D('M-7 2C-7-6 7-6 7 2V20L20 24C27 26 27 32 26 38L22 56H-6L-18 38C-20 32-13 28-7 34Z');
+    c.fillStyle = '#fff7e8'; c.fill(hand); c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#10312f'; c.stroke(hand);
+    c.restore();
+  }
+
   const string = (b) => {
     if (!b.hung || b.released) return;
     c.lineWidth = 2; c.strokeStyle = '#ffe9c4'; c.beginPath(); c.moveTo(b.x, -400); c.lineTo(b.x, b.y - b.r); c.stroke();
@@ -79,9 +99,10 @@ export function createRenderer(canvas) {
     },
     clearWords() { words = []; },
 
-    /** view: { furniture, labels, gazeMarks, marks, picked, showGaze } */
+    /** view: { furniture, labels, pointer, gazeMarks, marks, picked, showGaze } */
     draw(world, view, dt) {
       const { observer: eye } = world;
+      clock += dt;
       const left = -ox / scale, right = (w - ox) / scale, top = -oy / scale, bottom = (h - oy) / scale;
       c.save(); c.translate(ox, oy); c.scale(scale, scale);
 
@@ -106,6 +127,8 @@ export function createRenderer(canvas) {
         label(g.text, g.x, g.y + eye.r + 14, '#fff7e8', '#10312f');
       }
       for (const l of view.labels ?? []) label(l.text, l.x, l.y, '#ffcf33', '#10312f');
+
+      if (view.pointer) finger(view.pointer);
 
       // Eyelids meet in the middle.
       lids += ((eye.closed ? 1 : 0) - lids) * Math.min(1, dt * 18);

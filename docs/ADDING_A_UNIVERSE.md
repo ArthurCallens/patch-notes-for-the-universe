@@ -20,6 +20,8 @@ This is the only thing a law can change today. A law that bends forces, such as 
 
 Copy `src/universes/001-shy-matter.js`, change the number, words and scenes, and list it in `src/universes/index.js`. The game plays the last one in the list.
 
+The `opening` guides the first tap and the first drag. Choose the toy that shows your law best, and never say the law itself.
+
 Each prediction names its bodies, what is released, where the eye looks and which bodies can be picked. Don't write the answer: the engine finds it.
 
 ## 3. Test it

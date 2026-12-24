@@ -15,8 +15,8 @@ npm test
 
 ## How a round works
 
-1. **Look.** Drag the circle around the room. That circle is your attention.
-2. **Experiment.** Tap a toy to push, cut or release it. You have five toys, each usable once.
+1. **Start.** The game shows you one toy to tap, then asks you to look away from it.
+2. **Experiment.** Drag the circle of light to look around. Tap a toy to push, cut or release it. You have five toys, each usable once.
 3. **Predict.** Say what will happen in three new scenes. The engine then plays them for real.
 4. **Read the patch note.** Learn the law, and copy a score with no spoilers.
 

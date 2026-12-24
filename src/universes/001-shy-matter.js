@@ -10,25 +10,31 @@ const dominoes = Array.from({ length: 6 }, (_, i) => ({
 export default {
   number: 1,
   law: 'shy-matter',
-  intro: 'Reality was updated last night. Drag to look around, and tap a toy to try something.',
+  // The guided opening: one toy, one thing to do at a time. Each line is [what happens, what to do].
+  opening: {
+    toy: 'vase',
+    drag: { from: { x: 144, y: 172 }, to: { x: 270, y: 330 } },
+    tap: ['One law of physics broke last night. Find out which.', 'Start here: tap the vase.'],
+    look: ['You pushed the vase off the shelf, and it just hangs there?', 'Drag the circle of light away from it.'],
+    free: ['Wait, what? Something is very wrong here.', 'Tap the other toys and work out the rule.'],
+  },
+  ready: 'Know the rule? Press the red button.',
   hints: {
-    // Said when a released toy has been stared at for a while and has not moved.
-    stuck: 'It is just hanging there. Try looking somewhere else.',
     // Said when something finishes, depending on whether the player saw it.
-    unseen: 'Something happened over there. Did you see it move?',
+    unseen: 'Something happened. Did you see it move?',
     closed: 'You heard that, but you did not see it.',
   },
   predictions: [
     {
       prompt: 'Both strings are cut at once. The eye stares at the red ball the whole time.',
-      question: 'Tap every ball that hits the floor.',
+      question: 'Tap the balls you think will hit the floor.',
       bodies: [ball('red', 120, 'ball'), ball('blue', 285, 'ball-blue')],
       release: ['red', 'blue'], choices: ['red', 'blue'],
       gaze: [{ at: 0, x: 120, y: 120 }], gazeRadius: 58, duration: 2.6,
     },
     {
       prompt: 'All strings are cut at once. The eye glances at the red ball, then stares just below the yellow one.',
-      question: 'Tap every ball that hits the floor.',
+      question: 'Tap the balls you think will hit the floor.',
       bodies: [ball('red', 75, 'ball'), ball('blue', 200, 'ball-blue'), ball('yellow', 325, 'ball-yellow')],
       release: ['red', 'blue', 'yellow'], choices: ['red', 'blue', 'yellow'],
       gaze: [{ at: 0, x: 75, y: 120, note: 'glance' }, { at: 0.35, x: 325, y: 190, note: 'stare' }],
@@ -36,7 +42,7 @@ export default {
     },
     {
       prompt: 'The first domino is tipped. The eye stares at the fourth.',
-      question: 'Tap every domino that falls.',
+      question: 'Tap the dominoes you think will fall.',
       bodies: dominoes, shelf: { x: 50, y: 385, w: 300 },
       release: ['d1'], choices: dominoes.map((d) => d.id),
       gaze: [{ at: 0, x: 212, y: 346 }], gazeRadius: 23, duration: 3.4,
