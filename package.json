@@ -1,0 +1,12 @@
+{
+  "name": "patch-notes-for-the-universe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A daily game: reality got a secret update. Find the broken law.",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": { "node": ">=20" }
+}
