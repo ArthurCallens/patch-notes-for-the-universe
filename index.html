@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Patch notes for the universe</title>
+<meta name="claude:search" content="A short browser puzzle game set in a toy room at night, where one law of physics has been secretly changed. The player drags a circle of light to look around, tries up to five experiments on toys, then predicts what happens next and gets a shareable score. Illustrated, phone-first, in the spirit of a daily puzzle like Wordle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Patch notes for the universe</h1>
+  <div id="tries" role="img" aria-label="Experiments left"></div>
+</header>
+<main>
+  <canvas id="room" tabindex="0" aria-label="A toy room. Drag or use the arrow keys to look around. Tap a toy, or press Enter, to try it. Hold Space to close your eyes."></canvas>
+</main>
+<footer>
+  <p id="say" aria-live="polite"></p>
+  <div id="actions">
+    <button id="blink" type="button">Hold to close your eyes</button>
+    <button id="go" type="button" class="main">I can predict it</button>
+  </div>
+</footer>
+<section id="end" hidden>
+  <div>
+    <p id="version"></p>
+    <h2 id="law" tabindex="-1"></h2>
+    <ul id="notes"></ul>
+    <p id="result"></p>
+    <pre id="score"></pre>
+    <div class="row">
+      <button id="share" type="button" class="main">Copy my score</button>
+      <button id="again" type="button">Play again</button>
+    </div>
+    <h3>Is this real?</h3>
+    <p id="real"></p>
+  </div>
+</section>
+<script type="module" src="src/ui/game.js"></script>
+</body>
+</html>
